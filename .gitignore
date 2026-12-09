@@ -1,0 +1,80 @@
+# ---------- OS / editor ----------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ---------- Secrets & credentials ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+kubeconfig*
+.kube/
+credentials*.json
+.aws/
+
+# ---------- Terraform ----------
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# Variable files may hold secrets; only the committed emulator values are tracked
+*.tfvars
+*.tfvars.json
+!terraform/emulator.tfvars
+# Keep .terraform.lock.hcl committed (provider version pinning)
+
+# ---------- Helm ----------
+helm-chart/charts/
+*.tgz
+
+# ---------- Go (frontend, checkout, productcatalog, shipping) ----------
+*.exe
+*.test
+*.out
+vendor/
+
+# ---------- Java / Gradle (adservice) ----------
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+
+# ---------- .NET (cartservice) ----------
+bin/
+obj/
+*.user
+*.suo
+
+# ---------- Node.js (currency, payment) ----------
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# ---------- Python (email, recommendation, loadgenerator, shoppingassistant) ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+*.egg-info/
+
+# ---------- Logs / misc ----------
+*.log
