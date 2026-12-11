@@ -39,6 +39,9 @@ terraform.rc
 *.tfvars.json
 !terraform/emulator.tfvars
 # Keep .terraform.lock.hcl committed (provider version pinning)
+emulator_override.tf
+emulator.tfstate*
+.terraform-emulator/
 
 # ---------- Helm ----------
 helm-chart/charts/
