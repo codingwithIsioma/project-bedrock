@@ -1,3 +1,6 @@
+# ============================================================
+# SECTION: AWS BUDGET
+# ============================================================
 resource "aws_budgets_budget" "bedrock_budget" {
   count        = var.use_emulator ? 0 : 1
   name         = "bedrock-budget"
