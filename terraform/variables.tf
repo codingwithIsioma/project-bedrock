@@ -38,6 +38,7 @@ variable "private_subnet_cidr_block" {
 }
 
 variable "ecr_services" {
+  description = "The services to be stored in ECR"
   type    = set(string)
   default = ["adservice", "cartservice", "checkoutservice", "currencyservice", "emailservice", "frontend", "loadgenerator", "paymentservice", "productcatalogservice", "recommendationservice", "shippingservice"]
 }
