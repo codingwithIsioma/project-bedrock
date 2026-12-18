@@ -1,72 +1,97 @@
 name: Terraform CI-CD
 
 on:
-    push:
-        branches: [stage/cicd]
-        paths:
-            - terraform/**
-            - .github/workflows/terraform.yml
-    pull_request:
-        branches: [stage/cicd]
-        paths:
-            - terraform/**
-            - .github/workflows/terraform.yml
+  push:
+    branches: [main]
+    paths:
+      - terraform/**
+  pull_request:
+    branches: [main]
+    paths:
+      - terraform/**
 
 permissions:
-    id-token: write
-    contents: read
-    pull-requests: write
+  id-token: write
+  contents: read
+  pull-requests: write
 
 jobs:
     plan:
-        runs-on: ubuntu-latest
-        timeout-minutes: 30
-        defaults:
-            run:
-                working-directory: terraform
-        env:
-            TF_VAR_budget_email: ${{ vars.BUDGET_EMAIL }}
-        steps:
-            - name: Check out the code
-              uses: actions/checkout@v7
+      runs-on: ubuntu-latest
+      timeout-minutes: 10
+      if: github.event_name == 'pull_request'
+      defaults:
+        run:
+          working-directory: terraform
+      env:
+        TF_VAR_budget_email: ${{ vars.BUDGET_EMAIL }}
+      steps:
+        - name: Check out the code
+          uses: actions/checkout@v7
 
-            - name: Set up Terraform on Runner
-              uses: hashicorp/setup-terraform@v4
+        - name: Set up Terraform on Runner
+          uses: hashicorp/setup-terraform@v4
 
-            - name: Configure AWS Credentials
-              uses: aws-actions/configure-aws-credentials@v6.3.3
-              with:
-                aws-region: us-east-1
-                role-to-assume: ${{ secrets.OIDC_PROVIDER_ROLE_ARN }}
+        - name: Configure AWS Credentials
+          uses: aws-actions/configure-aws-credentials@v6.3.3
+          with:
+            aws-region: us-east-1
+            role-to-assume: ${{ secrets.OIDC_PROVIDER_ROLE_ARN }}
 
-            - name: Terraform Init
-              run: terraform init
+        - name: Terraform Init
+          run: terraform init
 
-            - name: Terraform Format
-              if: github.event_name == 'pull_request'
-              run: terraform fmt -check
+        - name: Terraform Format
+          
+          run: terraform fmt -check
 
-            - name: Terraform Validate
-              if: github.event_name == 'pull_request'
-              run: terraform validate
+        - name: Terraform Validate
+          run: terraform validate
 
-            - name: Initialize plan file
-              run: echo -e "### Terraform plan \n" > terraform-plan.txt
+        - name: Initialize plan file
+          run: echo -e "### Terraform plan \n" > terraform-plan.txt
               
-            - name: Terraform Plan
-              if: github.event_name == 'pull_request'
-              shell: bash
-              run: terraform plan -no-color -input=false 2>&1 | tee -a terraform-plan.txt
+        - name: Terraform Plan
+          shell: bash
+          run: terraform plan -no-color -input=false 2>&1 | tee -a terraform-plan.txt
 
-            - name: Trim Plan file
-              run: head -c 60000 terraform-plan.txt > terraform-plan-trim.txt
+        - name: Trim Plan file
+          run: head -c 60000 terraform-plan.txt > terraform-plan-trim.txt
 
-            - name: Post a PR Comment
-              env:
-                GH_TOKEN: ${{ github.token }}
-              if: github.event_name == 'pull_request'
-              run: gh pr comment ${{ github.event.pull_request.number }} --body-file terraform-plan-trim.txt
+        - name: Post a PR Comment
+          env:
+            GH_TOKEN: ${{ github.token }}
+          run: gh pr comment ${{ github.event.pull_request.number }} --body-file terraform-plan-trim.txt
 
+    apply:
+      runs-on: ubuntu-latest
+      timeout-minutes: 30
+      if: github.event_name == 'push'
+      environment: 
+        name: production
+      defaults:
+        run:
+          working-directory: terraform
+      env:
+        TF_VAR_budget_email: ${{ vars.BUDGET_EMAIL }}
+      steps:
+        - name: Check out the code
+          uses: actions/checkout@v7
+
+        - name: Set up Terraform on Runner
+          uses: hashicorp/setup-terraform@v4
+
+        - name: Configure AWS Credentials
+          uses: aws-actions/configure-aws-credentials@v6.3.3
+          with:
+            aws-region: us-east-1
+            role-to-assume: ${{ secrets.OIDC_PROVIDER_ROLE_ARN }}
+
+        - name: Terraform Init
+          run: terraform init
+        
+        - name: Terraform Apply
+          run: terraform apply -auto-approve -input=false
 
             
             
