@@ -1,0 +1,149 @@
+name: Deploy App CI-CD
+
+on:
+    push:
+        branches: [main]
+        paths:
+            - src/**
+            - helm/**
+            - k8s/**
+    workflow_dispatch:
+
+permissions:
+    id-token: write
+    contents: read
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        strategy:
+          matrix:
+            include:
+              - name: adservice
+                context: src/adservice
+              - name: cartservice
+                context: src/cartservice/src
+              - name: checkoutservice
+                context: src/checkoutservice
+              - name: currencyservice
+                context: src/currencyservice
+              - name: emailservice
+                context: src/emailservice
+              - name: frontend
+                context: src/frontend
+              - name: loadgenerator
+                context: src/loadgenerator
+              - name: paymentservice
+                context: src/paymentservice
+              - name: productcatalogservice
+                context: src/productcatalogservice
+              - name: recommendationservice
+                context: src/recommendationservice
+              - name: shippingservice
+                context: src/shippingservice
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v7
+            
+            - name: Configure AWS Credentials
+              uses: aws-actions/configure-aws-credentials@v6.3.3
+              with:
+                aws-region: us-east-1
+                role-to-assume: ${{ secrets.OIDC_PROVIDER_ROLE_ARN }}
+
+            - name: Login to Amazon ECR
+              id: ecr
+              uses: aws-actions/amazon-ecr-login@v2
+
+            - name: Setup Docker Buildx
+              uses: docker/setup-buildx-action@v4
+            
+            - name: Build and push image to ECR
+              run: docker buildx build --platform linux/amd64 -t "${{ steps.ecr.outputs.registry }}/project-bedrock/${{ matrix.name }}:${{ github.sha }}" --push ${{ matrix.context }}
+
+    deploy:
+        needs: [build]
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v7
+            
+            - name: Configure AWS Credentials
+              uses: aws-actions/configure-aws-credentials@v6.3.3
+              with:
+                aws-region: us-east-1
+                role-to-assume: ${{ secrets.OIDC_PROVIDER_ROLE_ARN }}
+            
+            - name: Login to Amazon ECR
+              id: ecr
+              uses: aws-actions/amazon-ecr-login@v2
+
+            - name: Connect kubectl to EKS
+              run: aws eks update-kubeconfig --name project-bedrock-cluster --region us-east-1
+
+            - name: Install ALB Controller
+              run: |
+                helm repo add eks https://aws.github.io/eks-charts
+                vpcID=$(aws ec2 describe-vpcs --filters Name=tag:Name,Values=project-bedrock-vpc --query 'Vpcs[0].VpcId' --output text)
+                helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller -n kube-system \
+                --version 3.6.3 \
+                --set clusterName="project-bedrock-cluster" \
+                --set region="us-east-1" \
+                --set vpcId="$vpcID" \
+                --set serviceAccount.create=true \
+                --set serviceAccount.name=aws-load-balancer-controller \
+                --wait --timeout 5m
+
+            - name: Read Redis connection string and Helm upgrade
+              run: |
+                REDIS=$(aws secretsmanager get-secret-value --secret-id project-bedrock/cart-redis \
+                --query SecretString --output text)
+                helm upgrade --install onlineboutique ./helm-chart \
+                -n online-boutique --create-namespace \
+                -f helm/values-eks.yaml \
+                --set images.repository="${{ steps.ecr.outputs.registry }}/project-bedrock" \
+                --set images.tag="${{ github.sha }}" \
+                --set cartDatabase.connectionString="$REDIS" \
+                --wait --timeout 10m
+
+            - name: Ingress Apply
+              run: kubectl apply -f k8s/ingress.yaml
+
+            - name: Application healthiness check
+              shell: bash
+              run: |
+                # 1. Wait for the Ingress to get an ALB address (up to 5 minutes)
+                ALB=""
+                for i in $(seq 1 30); do
+                  ALB=$(kubectl get ingress boutique-ingress -n online-boutique \
+                    -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+                  if [ -n "$ALB" ]; then
+                    echo "ALB address: $ALB"
+                    break
+                  fi
+                  echo "Waiting for ALB address... ($i/30)"
+                  sleep 10
+                done
+
+                if [ -z "$ALB" ]; then
+                  echo "Ingress never got an ALB address"
+                  exit 1
+                fi
+
+                # 2. Wait for /_healthz to return 200 (up to 5 minutes)
+                CODE=""
+                for i in $(seq 1 30); do
+                  CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://$ALB/_healthz" --max-time 10 || true)
+                  echo "Attempt $i/30: /_healthz returned $CODE"
+                  if [ "$CODE" = "200" ]; then
+                    echo "Store is healthy at http://$ALB"
+                    exit 0
+                  fi
+                  sleep 10
+                done
+
+                # 3. Never got a 200, so fail the run
+                echo "Health check failed, last status: $CODE"
+                exit 1
