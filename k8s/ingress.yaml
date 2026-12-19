@@ -18,6 +18,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: frontend
+                # only service that needs to be publicly accessible. the other services are reached from their internal cluster ip within the cluster
+                name: frontend 
                 port:
                   number: 80
