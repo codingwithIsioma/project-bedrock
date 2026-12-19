@@ -158,6 +158,7 @@ resource "aws_iam_role" "gh_role" {
         }
         StringLike = {
           "${local.oidc_host}:sub" = "repo:codingwithIsioma/project-bedrock:*"
+          "${local.oidc_host}:sub" = "repo:codingwithIsioma@111141113/project-bedrock@1489044176:*"
         }
       }
     }]
