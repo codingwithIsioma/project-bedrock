@@ -16,7 +16,7 @@ resource "aws_ecr_repository" "ecr_service" {
   }
 }
 
-# Attaches the lifecycle policy to each service repository
+# Attaches the lifecycle policy to each service's repository
 resource "aws_ecr_lifecycle_policy" "ecr_service_policy" {
   for_each   = var.ecr_services
   repository = aws_ecr_repository.ecr_service[each.key].name
