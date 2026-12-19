@@ -157,8 +157,7 @@ resource "aws_iam_role" "gh_role" {
           "${local.oidc_host}:aud" = "sts.amazonaws.com"
         }
         StringLike = {
-          "${local.oidc_host}:sub" = "repo:codingwithIsioma/project-bedrock:*"
-          "${local.oidc_host}:sub" = "repo:codingwithIsioma@111141113/project-bedrock@1489044176:*"
+          "${local.oidc_host}:sub" = ["repo:codingwithIsioma/project-bedrock:*", "repo:codingwithIsioma@111141113/project-bedrock@1489044176:*"]
         }
       }
     }]
