@@ -114,6 +114,7 @@ resource "aws_iam_role_policy_attachment" "lb_controller" {
 # IAM Users & Roles
 # =======================
 # Dev/Grader User
+# import user and user policy if you are doing a brief teardown
 resource "aws_iam_user" "bedrock_dev" {
   name = "bedrock-dev-view"
 
