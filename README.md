@@ -282,7 +282,7 @@ The ALB and its security groups are created by the Load Balancer Controller, not
    ```
    ECR repositories are created with `force_delete`, so their images are removed too. The Secrets Manager secret is created with `recovery_window_in_days = 0`, so it is deleted immediately and the name can be reused.
 
-4. **Check that nothing billable is left.** These should all come back empty:
+   To check that nothing billable is left, run these. They should all come back empty:
    ```bash
    aws eks list-clusters --region us-east-1
    aws elasticache describe-cache-clusters --region us-east-1 --query 'CacheClusters[].CacheClusterId'
@@ -290,4 +290,23 @@ The ALB and its security groups are created by the Load Balancer Controller, not
    aws ec2 describe-addresses --region us-east-1 --query 'Addresses[].PublicIp'
    ```
 
-The S3 state bucket `bedrock-tfstate-bar260246` is not managed by Terraform, so it is kept. Delete it by hand once it is no longer needed.
+4. **Delete the access key of `bedrock-dev-view` if Terraform did not, then empty and delete the state bucket.**
+
+   The access key and the console password are created by hand, outside Terraform. AWS refuses to delete a user that still has them, so `terraform destroy` can stop with a `DeleteConflict` error on `bedrock-dev-view`. If that happens, delete them, then run `terraform destroy` again:
+   ```bash
+   aws iam list-access-keys --user-name bedrock-dev-view --query 'AccessKeyMetadata[].AccessKeyId' --output text
+   aws iam delete-access-key --user-name bedrock-dev-view --access-key-id <key-id>
+   aws iam delete-login-profile --user-name bedrock-dev-view
+   cd terraform && terraform destroy && cd ..
+   ```
+
+   The state bucket has versioning turned on, so emptying it means deleting every object version and delete marker, not just the current files:
+   ```bash
+   BUCKET=bedrock-tfstate-bar260246
+   aws s3api delete-objects --bucket "$BUCKET" --delete "$(aws s3api list-object-versions --bucket "$BUCKET" \
+     --query '{Objects: [Versions, DeleteMarkers][][].{Key: Key, VersionId: VersionId}}' --output json)"
+   aws s3api delete-bucket --bucket "$BUCKET" --region us-east-1
+   ```
+   You can also use the **Empty** button for the bucket in the S3 console, then **Delete**.
+
+Do steps 1 to 3 at the end of every work session. Do step 4 only after the grade is published, because the grader needs the `bedrock-dev-view` key and the state bucket holds the Terraform state.

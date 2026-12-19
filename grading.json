@@ -1,0 +1,10 @@
+{
+    "cluster_endpoint" : "https://682094EAF56E7C39B591FCC22A3AD897.gr7.us-east-1.eks.amazonaws.com",
+    "cluster_name" : "project-bedrock-cluster",
+    "ecr_repository_prefix" : "111194325114.dkr.ecr.us-east-1.amazonaws.com/project-bedrock",
+    "github_actions_role_arn" : "arn:aws:iam::111194325114:role/bedrock-github-actions",
+    "redis_endpoint" : "bedrock-cart-redis.pv9ts1.0001.use1.cache.amazonaws.com",
+    "redis_secret_name" : "project-bedrock/cart-redis",
+    "region" : "us-east-1",
+    "vpc_id" : "vpc-04fedfb26afb2e574"
+}
