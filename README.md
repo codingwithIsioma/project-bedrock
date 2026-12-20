@@ -4,7 +4,7 @@ Google's Online Boutique (v0.10.7) running on Amazon EKS in `us-east-1`. The inf
 
 ## Architecture
 
-<!-- architecture diagram goes here -->
+![Project Bedrock architecture](architecture.png)
 
 A request reaches the store like this:
 
